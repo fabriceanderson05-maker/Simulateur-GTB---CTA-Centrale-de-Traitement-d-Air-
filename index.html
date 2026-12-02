@@ -559,11 +559,11 @@
           <circle cx="490" cy="110" r="36" fill="none" stroke="#00d1ff" stroke-width="0.9" stroke-opacity="0.45" stroke-dasharray="3 2" />
           <circle cx="490" cy="110" r="22" fill="#050c14" stroke="#00d1ff" stroke-width="1.2" stroke-opacity="0.65" />
 
-          <!-- Roue centrifuge mobile (8 aubes inclinées, rotation anti-horaire -360°) -->
-          <g id="fanBlades">
+          <!-- Roue centrifuge mobile (8 aubes inclinées vers l'arrière, pilotée en continu par requestAnimationFrame autour de 490, 110) -->
+          <g id="fanBlades" transform="rotate(0 490 110)">
             <!-- Couronne extérieure de la roue -->
             <circle cx="490" cy="110" r="32" fill="none" stroke="#00d1ff" stroke-width="2" stroke-opacity="0.85" />
-            <!-- 8 aubes inclinées -->
+            <!-- 8 aubes inclinées vers l'arrière pour rotation horaire -->
             <path d="M501.0,110.0 Q513.2,114.9 519.1,125.5" stroke="#00d1ff" stroke-width="2.6" stroke-linecap="round" fill="none" />
             <path d="M497.8,117.8 Q502.9,129.9 499.6,141.6" stroke="#00d1ff" stroke-width="2.6" stroke-linecap="round" fill="none" />
             <path d="M490.0,121.0 Q485.1,133.2 474.5,139.1" stroke="#00d1ff" stroke-width="2.6" stroke-linecap="round" fill="none" />
@@ -572,9 +572,9 @@
             <path d="M482.2,102.2 Q477.1,90.1 480.4,78.4" stroke="#00d1ff" stroke-width="2.6" stroke-linecap="round" fill="none" />
             <path d="M490.0,99.0 Q494.9,86.8 505.5,80.9" stroke="#00d1ff" stroke-width="2.6" stroke-linecap="round" fill="none" />
             <path d="M497.8,102.2 Q509.9,97.1 521.6,100.4" stroke="#00d1ff" stroke-width="2.6" stroke-linecap="round" fill="none" />
+            <!-- Moyeu central -->
             <circle cx="490" cy="110" r="9" fill="#0d1a28" stroke="#00d1ff" stroke-width="1.2" />
             <circle cx="490" cy="110" r="4" fill="#00d1ff" opacity="0.8" />
-            <animateTransform attributeName="transform" type="rotate" from="0 490 110" to="-360 490 110" dur="2s" repeatCount="indefinite" id="fanRotation" />
           </g>
           <text x="490" y="50" text-anchor="middle" font-family="'Oswald',sans-serif" font-size="10" fill="#00d1ff" opacity="0.7" font-weight="bold" letter-spacing="0.5">VT. SOUFFLAGE</text>
           <text id="lbl-sf" x="490" y="175" text-anchor="middle" font-family="'Courier New',monospace" font-size="10" fill="#00d1ff">50%</text>
@@ -720,6 +720,7 @@
     const logbook = document.getElementById("logbook");
     const canvas = document.getElementById("particleCanvas");
     const pCtx = canvas.getContext("2d");
+    const fanBladesEl = document.getElementById("fanBlades");
 
     let Tret = 25.0;
     let Tsouf = 22.0;
@@ -727,6 +728,15 @@
     let press = 200;
     let time = 0;
     let particles = [];
+
+    // État continu de rotation horaire autour de (490, 110) avec vitesse angulaire plafonnée (deg/s)
+    // Plafonner à 210 deg/s (~0.58 tour/s) évite l'effet stroboscopique de rotation inverse sur Google Sites
+    const FAN_PIVOT_X = 490;
+    const FAN_PIVOT_Y = 110;
+    const MAX_FAN_ANGULAR_SPEED_DEG_PER_SEC = 210;
+    let fanAngleDeg = 0;
+    let fanAngularSpeedDegPerSec = 105;
+    let lastFanFrameTime = null;
 
     const targetTSouf = 22.0;
     const T_EXT_CHAUF_MAX = 25.0;
@@ -768,6 +778,38 @@
       const psat = 6.112 * Math.exp((17.62 * tempC) / (243.12 + tempC));
       const pv = (relHum / 100) * psat;
       return 622 * (pv / Math.max(1, 1013.25 - pv));
+    }
+
+    // Mise à jour de la vitesse angulaire cible (sens horaire positif, plafonnée) selon le soufflage (%)
+    function updateFanTargetSpeed(sfPercent) {
+      const clampedSf = Math.max(0, Math.min(100, parseFloat(sfPercent) || 0));
+      if (clampedSf <= 0) {
+        fanAngularSpeedDegPerSec = 0;
+        return;
+      }
+      // De 18 deg/s à 1% jusqu'à MAX_FAN_ANGULAR_SPEED_DEG_PER_SEC (210 deg/s) à 100%
+      const minSpeed = 18;
+      fanAngularSpeedDegPerSec =
+        minSpeed + (clampedSf / 100) * (MAX_FAN_ANGULAR_SPEED_DEG_PER_SEC - minSpeed);
+    }
+
+    // Boucle continue requestAnimationFrame pour faire tourner la turbine dans le sens horaire sans sauts
+    function animateFanRotation(timestamp) {
+      if (lastFanFrameTime === null) {
+        lastFanFrameTime = timestamp;
+      }
+      const deltaSeconds = Math.min(0.1, Math.max(0, (timestamp - lastFanFrameTime) / 1000));
+      lastFanFrameTime = timestamp;
+
+      // Incrément positif => rotation horaire (sens des aiguilles d'une montre) autour de (490, 110)
+      fanAngleDeg = (fanAngleDeg + fanAngularSpeedDegPerSec * deltaSeconds) % 360;
+      if (fanBladesEl) {
+        fanBladesEl.setAttribute(
+          "transform",
+          `rotate(${fanAngleDeg.toFixed(2)} ${FAN_PIVOT_X} ${FAN_PIVOT_Y})`
+        );
+      }
+      requestAnimationFrame(animateFanRotation);
     }
 
     function resizeCanvas() {
@@ -824,7 +866,7 @@
       chart.update();
     }
 
-    // Synchronisation du synoptique SVG et de la vitesse de rotation de la turbine centrifuge
+    // Synchronisation du synoptique SVG et de la vitesse angulaire cible de la turbine centrifuge
     function updateCtaSvg() {
       const extVal = parseFloat(tExt.value) || 0;
       const sfVal = parseFloat(sf.value) || 0;
@@ -832,9 +874,7 @@
       const rhVal = parseFloat(rh.value) || 0;
       const cfVal = parseFloat(cf.value) || 0;
 
-      const fanDur = Math.max(0.4, (100 - sfVal) * 0.095 + 0.4);
-      const fanRot = document.getElementById("fanRotation");
-      if (fanRot) fanRot.setAttribute("dur", fanDur + "s");
+      updateFanTargetSpeed(sfVal);
 
       const bcG = document.getElementById("bc-glow");
       if (bcG) bcG.setAttribute("fill-opacity", ((rhVal / 100) * 0.35 + 0.05).toFixed(2));
@@ -938,6 +978,7 @@
         logAction(`Ventilateur soufflage : ${lastSF}% → ${sf.value}%`);
         lastSF = sf.value;
       }
+      updateFanTargetSpeed(sf.value);
       updateLabels();
     });
     ef.addEventListener("input", () => {
@@ -1429,8 +1470,10 @@
       resizeCanvas();
       renderTpPanel();
       updateLabels();
+      updateFanTargetSpeed(sf.value);
       initParticles();
       simulate();
+      requestAnimationFrame(animateFanRotation);
       animateParticles();
       logAction("Simulateur CTA initialisé - Mode Formation activé", "info");
       setInterval(simulate, 800);
