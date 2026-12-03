@@ -393,6 +393,23 @@
       line-height: 1.5;
       color: #f8fafc;
     }
+
+    .tp-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .tp-actions button {
+      white-space: normal;
+      word-break: break-word;
+      text-align: center;
+      line-height: 1.25;
+      padding: 8px 12px;
+      min-height: 36px;
+      flex: 1 1 auto;
+    }
   </style>
 </head>
 <body>
@@ -689,9 +706,9 @@
           <p id="tpObjective" class="text-xs text-amber-300/90 mb-2"></p>
           <div id="tpInstructions" class="text-xs text-slate-200 leading-relaxed space-y-1 mb-3"></div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn text-xs" onclick="initCurrentTp()">Initialiser ce cas</button>
-            <button type="button" id="toggleExplBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-white" onclick="toggleTpExplanation()">Afficher l'explication métier</button>
+          <div class="tp-actions">
+            <button type="button" class="btn text-xs" onclick="initCurrentTp()">Initialiser</button>
+            <button type="button" id="toggleExplBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-white" onclick="toggleTpExplanation()">Explication métier</button>
           </div>
 
           <div id="tpExplanationBox" class="tp-explanation hidden"></div>
@@ -1331,8 +1348,8 @@
       explBox.textContent = tp.explanation;
       explBox.classList.toggle("hidden", !state.tpExplanationVisible);
       document.getElementById("toggleExplBtn").textContent = state.tpExplanationVisible
-        ? "Masquer l'explication métier"
-        : "Afficher l'explication métier";
+        ? "Masquer l'explication"
+        : "Explication métier";
 
       document.querySelectorAll(".tp-tab").forEach((btn, idx) => {
         btn.classList.toggle("active", idx === state.activeTp);
