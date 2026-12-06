@@ -33,7 +33,7 @@
 
     body {
       font-family: "Inter", Arial, sans-serif;
-      background: radial-gradient(circle at bottom right, #4a1e72 0%, #1c0b2e 32%, #000000 70%) fixed;
+      background: radial-gradient(circle at top, #131b26 0%, var(--bg-main) 72%);
       color: var(--text-color);
       margin: 0;
       padding: 0;
@@ -42,9 +42,9 @@
     }
 
     header {
-      background: rgba(11, 15, 20, 0.86);
+      background: var(--header-bg);
       color: #ffffff;
-      border-bottom: 1px solid rgba(168, 85, 247, 0.25);
+      border-bottom: 1px solid var(--border-color);
       padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
@@ -73,8 +73,8 @@
 
     section,
     aside {
-      background: rgba(22, 27, 34, 0.85);
-      border: 1px solid rgba(168, 85, 247, 0.22);
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
       border-radius: 12px;
       box-shadow: var(--shadow);
       padding: 16px;
@@ -297,52 +297,11 @@
     .chart-container {
       margin-top: 16px;
       padding: 12px;
-      background: rgba(14, 19, 26, 0.85);
+      background: #0e131a;
       border-radius: 10px;
       border: 1px solid var(--border-color);
       height: 280px;
       position: relative;
-    }
-
-    /* Travaux Pratiques Guidés (4 Cas d'étude) */
-    .tp-panel {
-      margin-top: 16px;
-      padding: 14px;
-      background: rgba(14, 19, 26, 0.85);
-      border-radius: 10px;
-      border: 1px solid rgba(168, 85, 247, 0.35);
-      box-shadow: inset 0 0 12px rgba(168, 85, 247, 0.08);
-    }
-
-    .tp-tabs {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-      margin-bottom: 12px;
-      align-items: stretch;
-    }
-
-    @media (max-width: 720px) {
-      .tp-tabs {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    .tp-tab {
-      background: #161b22;
-      color: #cbd5e1;
-      border: 1px solid #30363d;
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      text-align: left;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      height: auto;
-      min-height: 38px;
     }
 
     /* Travaux Pratiques Guidés (4 Cas d'étude) */
@@ -435,18 +394,6 @@
       font-size: 0.85rem;
       line-height: 1.5;
       color: #f8fafc;
-    }
-
-    .tp-action-btn {
-      padding: 8px 14px !important;
-      white-space: nowrap;
-      height: auto !important;
-      min-height: 34px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      line-height: 1.2;
-      flex-shrink: 0;
     }
   </style>
 </head>
@@ -970,9 +917,9 @@
           <p id="tpObjective" class="text-xs text-amber-300/90 mb-2"></p>
           <div id="tpInstructions" class="text-xs text-slate-200 leading-relaxed space-y-1 mb-3"></div>
 
-          <div class="flex flex-wrap items-center gap-2.5 mt-1">
-            <button type="button" class="btn text-xs tp-action-btn" onclick="initCurrentTp()">Initialiser ce cas</button>
-            <button type="button" id="toggleExplBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-white tp-action-btn" onclick="toggleTpExplanation()">Afficher l'explication métier</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn text-xs" onclick="initCurrentTp()">Initialiser ce cas</button>
+            <button type="button" id="toggleExplBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-white" onclick="toggleTpExplanation()">Afficher l'explication métier</button>
           </div>
 
           <div id="tpExplanationBox" class="tp-explanation hidden"></div>
