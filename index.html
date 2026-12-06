@@ -33,7 +33,7 @@
 
     body {
       font-family: "Inter", Arial, sans-serif;
-      background: radial-gradient(circle at top, #131b26 0%, var(--bg-main) 72%);
+      background: radial-gradient(circle at bottom right, #4a1e72 0%, #1c0b2e 32%, #000000 72%) fixed;
       color: var(--text-color);
       margin: 0;
       padding: 0;
@@ -42,9 +42,10 @@
     }
 
     header {
-      background: var(--header-bg);
+      background: rgba(14, 16, 26, 0.62);
       color: #ffffff;
-      border-bottom: 1px solid var(--border-color);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 18px rgba(0, 0, 0, 0.45);
       padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
@@ -73,10 +74,10 @@
 
     section,
     aside {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
+      background: linear-gradient(165deg, rgba(28, 32, 48, 0.56) 0%, rgba(14, 16, 26, 0.62) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
       border-radius: 12px;
-      box-shadow: var(--shadow);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.45);
       padding: 16px;
     }
 
@@ -173,10 +174,11 @@
       gap: 8px;
       margin-top: 12px;
       font-size: 0.9rem;
-      background: rgba(11, 15, 20, 0.65);
+      background: rgba(14, 16, 26, 0.58);
       padding: 8px 12px;
       border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
     }
 
     .alarms {
@@ -297,9 +299,10 @@
     .chart-container {
       margin-top: 16px;
       padding: 12px;
-      background: #0e131a;
+      background: rgba(14, 16, 26, 0.58);
       border-radius: 10px;
-      border: 1px solid var(--border-color);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
       height: 280px;
       position: relative;
     }
@@ -308,10 +311,10 @@
     .tp-panel {
       margin-top: 16px;
       padding: 14px;
-      background: #0e131a;
+      background: rgba(14, 16, 26, 0.58);
       border-radius: 10px;
-      border: 1px solid rgba(0, 209, 255, 0.35);
-      box-shadow: inset 0 0 12px rgba(0, 209, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.35);
     }
 
     .tp-tabs {
@@ -319,6 +322,7 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
       margin-bottom: 12px;
+      align-items: stretch;
     }
 
     @media (max-width: 720px) {
@@ -328,9 +332,9 @@
     }
 
     .tp-tab {
-      background: #161b22;
+      background: rgba(22, 26, 40, 0.65);
       color: #cbd5e1;
-      border: 1px solid #30363d;
+      border: 1px solid rgba(255, 255, 255, 0.12);
       padding: 8px 10px;
       border-radius: 8px;
       font-size: 0.8rem;
@@ -340,6 +344,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      height: auto;
+      min-height: 38px;
     }
 
     .tp-tab:hover {
@@ -394,6 +400,26 @@
       font-size: 0.85rem;
       line-height: 1.5;
       color: #f8fafc;
+    }
+
+    .tp-action-btn {
+      padding: 8px 14px !important;
+      white-space: nowrap;
+      height: auto !important;
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    .tp-card-inner {
+      background: rgba(14, 16, 26, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 14px;
     }
   </style>
 </head>
@@ -909,7 +935,7 @@
           </button>
         </div>
 
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-3.5">
+        <div class="tp-card-inner">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div id="tpTitle" class="font-bold text-sm text-sky-300"></div>
             <div id="tpStatusBadge" class="tp-badge-pending">En attente de validation</div>
@@ -917,9 +943,9 @@
           <p id="tpObjective" class="text-xs text-amber-300/90 mb-2"></p>
           <div id="tpInstructions" class="text-xs text-slate-200 leading-relaxed space-y-1 mb-3"></div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn text-xs" onclick="initCurrentTp()">Initialiser ce cas</button>
-            <button type="button" id="toggleExplBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-white" onclick="toggleTpExplanation()">Afficher l'explication métier</button>
+          <div class="flex flex-wrap items-center gap-2.5 mt-1">
+            <button type="button" class="btn text-xs tp-action-btn" onclick="initCurrentTp()">Initialiser ce cas</button>
+            <button type="button" id="toggleExplBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-white tp-action-btn" onclick="toggleTpExplanation()">Afficher l'explication métier</button>
           </div>
 
           <div id="tpExplanationBox" class="tp-explanation hidden"></div>
