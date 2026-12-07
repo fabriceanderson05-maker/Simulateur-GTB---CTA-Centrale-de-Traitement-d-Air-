@@ -475,7 +475,10 @@
         <button class="btn" type="button" onclick="scenario('confort')">Confort</button>
         <button class="btn" type="button" onclick="scenario('ete')">Été</button>
         <button class="btn" type="button" onclick="scenario('hiver')">Hiver</button>
-        <button style="background:#e33;color:white;" type="button" onclick="scenario('alarme')">Alarme</button>
+        <div class="flex gap-1.5">
+          <button class="flex-1" style="background:#e33;color:white;" type="button" onclick="scenario('alarme')">Alarme</button>
+          <button id="ackAlarmBtn" class="hidden" style="background:#16a34a;color:white;padding:7px 9px;" type="button" onclick="acknowledgeAlarmScenario()" title="Acquitter le défaut du scénario Alarme">Acquitter</button>
+        </div>
       </div>
 
       <h4 class="mt-5">Journal de Bord</h4>
@@ -1258,6 +1261,8 @@
     function scenario(name) {
       isAlarmForced = false;
       autoMode.checked = false;
+      const ackBtn = document.getElementById("ackAlarmBtn");
+      if (ackBtn) ackBtn.classList.add("hidden");
 
       if (name === "confort") {
         tExt.value = 20;
@@ -1285,9 +1290,18 @@
         logAction("Scénario HIVER activé", "scenario");
       } else if (name === "alarme") {
         isAlarmForced = true;
+        if (ackBtn) ackBtn.classList.remove("hidden");
         logAction("SIMULATION D'ALARME activée", "alarm");
       }
       updateLabels();
+      simulate();
+    }
+
+    function acknowledgeAlarmScenario() {
+      isAlarmForced = false;
+      const ackBtn = document.getElementById("ackAlarmBtn");
+      if (ackBtn) ackBtn.classList.add("hidden");
+      logAction("ALARME ACQUITTÉE par l'opérateur", "info");
       simulate();
     }
 
