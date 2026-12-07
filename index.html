@@ -918,19 +918,19 @@
 
         <div class="tp-tabs" id="tpTabs">
           <button type="button" class="tp-tab active" data-tp="0" onclick="selectTp(0)">
-            <span>Cas 1 : Été &amp; Air neuf</span>
+            <span id="tpTabLabel0">Cas 1 : Été &amp; Air neuf</span>
             <span class="tp-check font-mono text-xs text-slate-400" id="tpCheck0">○</span>
           </button>
           <button type="button" class="tp-tab" data-tp="1" onclick="selectTp(1)">
-            <span>Cas 2 : Free-Cooling</span>
+            <span id="tpTabLabel1">Cas 2 : Free-Cooling</span>
             <span class="tp-check font-mono text-xs text-slate-400" id="tpCheck1">○</span>
           </button>
           <button type="button" class="tp-tab" data-tp="2" onclick="selectTp(2)">
-            <span>Cas 3 : Hiver Auto vs Manuel</span>
+            <span id="tpTabLabel2">Cas 3 : Hiver Auto vs Manuel</span>
             <span class="tp-check font-mono text-xs text-slate-400" id="tpCheck2">○</span>
           </button>
           <button type="button" class="tp-tab" data-tp="3" onclick="selectTp(3)">
-            <span>Cas 4 : Alarme &amp; Surpression</span>
+            <span id="tpTabLabel3">Cas 4 : Alarme &amp; Surpression</span>
             <span class="tp-check font-mono text-xs text-slate-400" id="tpCheck3">○</span>
           </button>
         </div>
@@ -962,6 +962,7 @@
       lastAlarmPress: false,
       lastAlarmTemp: false,
       activeTp: 0,
+      completedTps: new Set(),
       tpValidated: [false, false, false, false],
       tpExplanationVisible: false
     };
@@ -1002,7 +1003,7 @@
     const COEF_EFFICACITE = 0.25;
     const DEBIT_NOMINAL = 5000;
     let isAlarmForced = false;
-    let isTp4OverpressureActive = false;
+    let tp4OverpressureActive = false;
 
     function logAction(message, type = "info") {
       const now = new Date();
@@ -1256,7 +1257,6 @@
      */
     function scenario(name) {
       isAlarmForced = false;
-      isTp4OverpressureActive = false;
       autoMode.checked = false;
 
       if (name === "confort") {
@@ -1425,17 +1425,17 @@
         const targetAbsHum = computeAbsoluteHumidity(ext, h);
         absHum = absHum * 0.65 + targetAbsHum * 0.35;
 
-        const basePress = 100 + sFan * 2 - eFan * 1.5;
-        // Surpression réseau simulée pour le Cas pratique 4 : démarre à >= 600 Pa
-        // et baisse au fur et à mesure que l'utilisateur réduit le soufflage, augmente l'extraction ou ouvre le registre
-        const tp4OverpressureOffset = isTp4OverpressureActive
-          ? Math.max(0, 325 - (100 - sFan) * 4.5 - Math.max(0, eFan - 10) * 3.5 - Math.max(0, mix - 50) * 1.5)
-          : 0;
-        const calculated_press = basePress + tp4OverpressureOffset + Math.random() * 8;
-        press = isAlarmForced ? 750 + Math.random() * 50 : calculated_press;
-
-        if (isTp4OverpressureActive && press < 400) {
-          isTp4OverpressureActive = false;
+        // Pressure physics: supports persistent TP4 overpressure until user rebalances airflow
+        if (isAlarmForced) {
+          press = 750 + Math.random() * 50;
+        } else if (tp4OverpressureActive) {
+          const offset = Math.max(0, (sFan - 65) * 8 + (65 - eFan) * 5.5);
+          press = 100 + sFan * 2 - eFan * 1.5 + offset + Math.random() * 8;
+          if (press < 400 && sFan <= 75 && eFan >= 60) {
+            tp4OverpressureActive = false;
+          }
+        } else {
+          press = 100 + sFan * 2 - eFan * 1.5 + Math.random() * 10;
         }
 
         document.getElementById("absHum").innerText = absHum.toFixed(1) + " g/kg";
@@ -1446,7 +1446,7 @@
         txtTFroide.innerText = tempBattFroide.toFixed(1) + "°C";
 
         const alarms = [];
-        if (press >= 600) {
+        if (press > 600) {
           alarms.push("Surpression anormale (" + Math.round(press) + " Pa)");
           if (!state.lastAlarmPress) {
             logAction(`ALARME : Surpression (${Math.round(press)} Pa)`, "alarm");
@@ -1531,7 +1531,7 @@
 
         doc.setFontSize(10);
         TP_CASES.forEach((tp, idx) => {
-          const isOk = state.tpValidated[idx];
+          const isOk = state.completedTps.has(idx);
           doc.setTextColor(isOk ? 20 : 120, isOk ? 120 : 120, isOk ? 40 : 120);
           doc.text(
             `${tp.shortTitle} : ${isOk ? "VALIDÉ" : "Non validé"}`,
@@ -1553,125 +1553,118 @@
     const TP_CASES = [
       {
         shortTitle: "Cas 1 : Été & Air neuf",
-        title: "Cas 1 : Arbitrage de l'air neuf en période estivale",
-        objective: "Objectif : Limiter l'apport de chaleur extérieure quand T° Ext (30 °C) > T° Retour (23 °C), tout en assurant un soufflage frais (≤ 20 °C).",
+        title: "Cas 1 : Été & Optimisation Air Neuf",
+        objective: "Objectif : Limiter l'apport de chaleur extérieure (T° Ext = 30 °C) en réduisant l'air neuf à ≤ 25 % et abaisser T° Soufflage ≤ 20 °C.",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 30 °C, T° Retour = 23 °C, mode manuel, volet d'air neuf à 100 %).",
-          "2. Réduisez le <strong>Volet air neuf / mélange</strong> à <strong>≤ 25 %</strong> (recyclage ≥ 75 %) pour privilégier l'air repris plus frais.",
-          "3. Ouvrez suffisamment la <strong>Vanne 3 Voies Froid</strong> pour abaisser la température de soufflage à <strong>≤ 20,0 °C</strong>."
+          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 30 °C, T° Retour = 23 °C, registre air neuf ouvert à 80 %).",
+          "2. Passez en mode Manuel si besoin et réduisez le <strong>Volet air neuf / mélange</strong> à <strong>≤ 25 %</strong> (minimum hygiénique).",
+          "3. Ouvrez la <strong>Vanne 3 Voies Froid</strong> pour amener la température de soufflage à <strong>≤ 20,0 °C</strong>."
         ],
-        explanation: "En plein été, lorsque l'air extérieur (30 °C) est plus chaud que l'air extrait des locaux (23 °C), ouvrir l'air neuf à 100 % surcharge inutilement la batterie froide. En réduisant l'air neuf au minimum hygiénique (≤ 25 %), la température de mélange baisse fortement, ce qui permet d'atteindre facilement un soufflage frais ≤ 20 °C.",
+        explanation: "En plein été, lorsque l'air extérieur (30 °C) est nettement plus chaud que l'air extrait des locaux (23 °C), ouvrir l'air neuf à 80 % surcharge inutilement la batterie froide. En réduisant le registre d'air neuf à ≤ 25 %, on abaisse la température de mélange et la batterie froide atteint facilement ≤ 20 °C.",
         init: () => {
           isAlarmForced = false;
-          isTp4OverpressureActive = false;
+          tp4OverpressureActive = false;
           autoMode.checked = false;
           tExt.value = 30;
           hum.value = 50;
+          Tret = 23.0;
+          Tsouf = 24.5;
           sf.value = 80;
           ef.value = 72;
-          mx.value = 100;
+          mx.value = 80;
           rh.value = 0;
-          cf.value = 40;
-          Tret = 23.0;
-          Tsouf = 25.0;
+          cf.value = 60;
           press = 200;
         },
         check: () => {
-          const ext = parseFloat(tExt.value) || 0;
           const mix = parseFloat(mx.value) || 0;
-          const cfVal = parseFloat(cf.value) || 0;
-          const rhVal = parseFloat(rh.value) || 0;
-          return !autoMode.checked && ext >= 28 && mix <= 25 && cfVal >= 35 && rhVal === 0 && Tsouf <= 20.0;
+          return mix <= 25 && Tsouf <= 20.0;
         }
       },
       {
         shortTitle: "Cas 2 : Free-Cooling",
-        title: "Cas 2 : Rafraîchissement gratuit en mi-saison (Free-Cooling)",
-        objective: "Objectif : Utiliser l'air extérieur frais (15 °C) à 100 % (recyclage 0 %) pour refroidir gratuitement sans solliciter la batterie froide (V3V froid ≤ 15 %).",
+        title: "Cas 2 : Free-Cooling / Gratuité",
+        objective: "Objectif : Exploiter l'air extérieur frais (15 °C) en tout air neuf (≥ 90 %) sans consommer d'énergie sur les batteries (V3V Froid ≤ 15 %, V3V Chauffage = 0 %).",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 15 °C, T° Retour = 23 °C, mode manuel).",
-          "2. Ouvrez le <strong>Volet air neuf / mélange</strong> à <strong>100 %</strong> (recyclage = 0 %) pour profiter pleinement de l'air frais extérieur.",
-          "3. Réduisez la <strong>Vanne 3 Voies Froid</strong> à <strong>≤ 15 %</strong> et laissez la <strong>Vanne 3 Voies Chauffage</strong> à <strong>0 %</strong>."
+          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 15 °C, T° Retour = 23 °C, air neuf à 20 %, V3V Froid à 60 %).",
+          "2. Ouvrez le <strong>Volet air neuf / mélange</strong> à <strong>≥ 90 %</strong> (100 % idéal) pour profiter de la fraîcheur extérieure.",
+          "3. Réduisez la <strong>Vanne 3 Voies Froid</strong> à <strong>≤ 15 %</strong> et gardez la <strong>Vanne 3 Voies Chauffage</strong> à <strong>0 %</strong> (T° Soufflage ≈ 15-17 °C)."
         ],
-        explanation: "En mi-saison, l'air extérieur (15 °C) est suffisamment frais pour rafraîchir le bâtiment sans énergie frigorifique. Le Free-Cooling consiste à ouvrir le volet d'air neuf à 100 % (0 % de recyclage) tout en ramenant la vanne froid à ≤ 15 % (idéalement 0 %).",
+        explanation: "En mi-saison, lorsque T° Ext (15 °C) est inférieure à T° Retour (23 °C), l'air extérieur suffit à rafraîchir gratuitement le bâtiment (Free-Cooling) : on ouvre le volet d'air neuf à 100 % et on coupe l'eau glacée (V3V Froid ≤ 15 %) et l'eau chaude (0 %).",
         init: () => {
           isAlarmForced = false;
-          isTp4OverpressureActive = false;
+          tp4OverpressureActive = false;
           autoMode.checked = false;
           tExt.value = 15;
           hum.value = 45;
+          Tret = 23.0;
+          Tsouf = 18.5;
           sf.value = 70;
           ef.value = 63;
-          mx.value = 25;
-          rh.value = 10;
-          cf.value = 45;
-          Tret = 23.0;
-          Tsouf = 21.5;
+          mx.value = 20;
+          rh.value = 0;
+          cf.value = 60;
           press = 200;
         },
         check: () => {
-          const ext = parseFloat(tExt.value) || 0;
           const mix = parseFloat(mx.value) || 0;
           const cfVal = parseFloat(cf.value) || 0;
           const rhVal = parseFloat(rh.value) || 0;
-          return !autoMode.checked && ext >= 13 && ext <= 17 && mix === 100 && cfVal <= 15 && rhVal === 0;
+          return mix >= 90 && cfVal <= 15 && rhVal === 0 && Tsouf >= 14.5 && Tsouf <= 17.5;
         }
       },
       {
         shortTitle: "Cas 3 : Hiver Auto vs Manuel",
-        title: "Cas 3 : Reprise en main manuelle par grand froid (Hiver)",
-        objective: "Objectif : Basculer en mode Manuel à T° Ext = 2 °C et stabiliser le soufflage autour de 21 °C – 22 °C via la batterie chaude tout en gardant ≥ 20 % d'air neuf.",
+        title: "Cas 3 : Hiver — Régulation Auto vs Manuel",
+        objective: "Objectif : Observer la régulation automatique par 2 °C extérieurs, puis reprendre la main en mode Manuel entre 20,5 °C et 22,5 °C avec ≥ 20 % d'air neuf.",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 2 °C, régulation initialement en mode Automatique).",
-          "2. Décochez <strong>Mode automatique</strong> pour reprendre la main en <strong>mode Manuel</strong>.",
-          "3. Maintenez le <strong>Volet air neuf / mélange</strong> à <strong>≥ 20 %</strong> et ajustez la <strong>Vanne 3 Voies Chauffage</strong> pour stabiliser le soufflage entre <strong>21,0 °C et 22,5 °C</strong>."
+          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 2 °C, T° Retour = 21 °C, Mode automatique actif à 21,5 °C).",
+          "2. Décochez <strong>Mode automatique</strong> pour passer en <strong>Mode Manuel</strong>.",
+          "3. Stabilisez la <strong>T° Soufflage entre 20,5 °C et 22,5 °C</strong> via la V3V Chauffage tout en conservant <strong>≥ 20 %</strong> d'air neuf."
         ],
-        explanation: "En pilotage manuel hivernal (T° Ext = 2 °C), l'opérateur doit conserver un débit minimal d'air neuf hygiénique (≥ 20 %) tout en dosant la vanne 3 voies chauffage pour compenser le froid extérieur et maintenir la température de soufflage dans la zone de confort (21 °C à 22 °C).",
+        explanation: "Par grand froid (2 °C), le mode automatique module la vanne 3 voies chauffage et limite l'air neuf pour maintenir la consigne. En mode Manuel, l'opérateur doit doser manuellement l'ouverture de la V3V Chauffage (≈ 30-45 %) tout en préservant le débit d'air neuf hygiénique (≥ 20 %).",
         init: () => {
           isAlarmForced = false;
-          isTp4OverpressureActive = false;
+          tp4OverpressureActive = false;
           autoMode.checked = true;
           tExt.value = 2;
           hum.value = 35;
-          sf.value = 60;
-          ef.value = 54;
-          mx.value = 15;
-          rh.value = 25;
-          cf.value = 0;
           Tret = 21.0;
-          Tsouf = 17.5;
+          Tsouf = 21.5;
+          sf.value = 65;
+          ef.value = 58;
+          mx.value = 25;
+          rh.value = 35;
+          cf.value = 0;
           press = 200;
         },
         check: () => {
-          const ext = parseFloat(tExt.value) || 0;
           const mix = parseFloat(mx.value) || 0;
-          const rhVal = parseFloat(rh.value) || 0;
-          const cfVal = parseFloat(cf.value) || 0;
-          return !autoMode.checked && ext <= 5 && mix >= 20 && rhVal >= 20 && cfVal === 0 && Tsouf >= 20.8 && Tsouf <= 22.5;
+          return !autoMode.checked && Tsouf >= 20.5 && Tsouf <= 22.5 && mix >= 20;
         }
       },
       {
         shortTitle: "Cas 4 : Alarme & Surpression",
-        title: "Cas 4 : Diagnostic et acquittement d'une surpression réseau",
-        objective: "Objectif : Comprendre l'équilibre soufflage / extraction et résorber une alarme de surpression (≥ 600 Pa).",
+        title: "Cas 4 : Alarme & Gestion de Surpression",
+        objective: "Objectif : Résorber une alarme de surpression persistante (≥ 600 Pa) en rééquilibrant les ventilateurs de soufflage et d'extraction.",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » pour déclencher immédiatement une surpression critique (≥ 600 Pa) en mode manuel.",
-          "2. Rééquilibrez les débits en réduisant le <strong>Ventilateur soufflage</strong> (≤ 75 %) et en augmentant le <strong>Ventilateur extraction</strong> (≥ 60 %).",
-          "3. Vérifiez que la pression redescend sous <strong>400 Pa</strong> et que le bandeau repasse au vert (« Aucune alarme »)."
+          "1. Cliquez sur « Initialiser ce cas » pour déclencher une surpression persistante à <strong>≥ 600 Pa</strong> (Soufflage = 95 %, Extraction = 30 %).",
+          "2. Rééquilibrez le réseau en réduisant le <strong>Ventilateur soufflage</strong> (≤ 75 %) et en augmentant le <strong>Ventilateur extraction</strong> (≥ 60 %).",
+          "3. Vérifiez que la pression redescend sous <strong>400 Pa</strong> et que l'alarme s'acquitte au vert."
         ],
-        explanation: "Une surpression dans la gaine de soufflage provient souvent d'un ventilateur de soufflage trop rapide par rapport à l'extraction ou d'un registre fermé en aval. Réduire la vitesse de soufflage et assurer une extraction cohérente ramène la pression dans sa plage nominale (< 400 Pa).",
+        explanation: "Un ventilateur de soufflage poussé à 95 % face à une extraction bridée à 30 % met la gaine en surpression critique (> 600 Pa). Réduire le soufflage (≤ 75 %) et remonter l'extraction (≥ 60 %) rétablit l'équilibre aéraulique sous 400 Pa.",
         init: () => {
           isAlarmForced = false;
-          isTp4OverpressureActive = true;
+          tp4OverpressureActive = true;
           autoMode.checked = false;
           tExt.value = 20;
           hum.value = 45;
-          sf.value = 100;
-          ef.value = 10;
+          sf.value = 95;
+          ef.value = 30;
           mx.value = 50;
           rh.value = 10;
           cf.value = 0;
-          press = 610;
+          press = 615;
         },
         check: () => {
           const sfVal = parseFloat(sf.value) || 0;
@@ -1683,7 +1676,10 @@
 
     function renderTpPanel() {
       const tp = TP_CASES[state.activeTp];
-      document.getElementById("tpTitle").textContent = tp.title;
+      const isCurrentDone = state.completedTps.has(state.activeTp);
+      document.getElementById("tpTitle").innerHTML = isCurrentDone
+        ? `<span style="color:#39ff14;margin-right:6px;">✔</span>${tp.title}`
+        : tp.title;
       document.getElementById("tpObjective").textContent = tp.objective;
       document.getElementById("tpInstructions").innerHTML = tp.instructions
         .map((line) => `<div>${line}</div>`)
@@ -1697,38 +1693,41 @@
         : "Afficher l'explication métier";
 
       document.querySelectorAll(".tp-tab").forEach((btn, idx) => {
+        const isDone = state.completedTps.has(idx);
         btn.classList.toggle("active", idx === state.activeTp);
-        btn.classList.toggle("validated", state.tpValidated[idx]);
+        btn.classList.toggle("validated", isDone);
+
+        const labelEl = document.getElementById(`tpTabLabel${idx}`);
+        if (labelEl) {
+          labelEl.innerHTML = isDone
+            ? `<span style="color:#39ff14;font-weight:700;margin-right:4px;">✔</span>${TP_CASES[idx].shortTitle}`
+            : TP_CASES[idx].shortTitle;
+        }
+
         const checkEl = document.getElementById(`tpCheck${idx}`);
         if (checkEl) {
-          checkEl.textContent = state.tpValidated[idx] ? "✔" : "○";
-          checkEl.className = state.tpValidated[idx]
-            ? "tp-check font-mono text-xs text-lime-400 font-bold"
-            : "tp-check font-mono text-xs text-slate-400";
+          checkEl.textContent = isDone ? "✔" : "○";
+          checkEl.style.color = isDone ? "#39ff14" : "#94a3b8";
+          checkEl.style.fontWeight = isDone ? "700" : "400";
         }
       });
 
       const badge = document.getElementById("tpStatusBadge");
-      if (state.tpValidated[state.activeTp]) {
+      if (isCurrentDone) {
         badge.className = "tp-badge-validated";
-        badge.textContent = "✔ Objectif validé !";
+        badge.innerHTML = `<span style="color:#39ff14;font-weight:800;">✔</span> Objectif validé !`;
       } else {
         badge.className = "tp-badge-pending";
         badge.textContent = "En attente de validation";
       }
 
-      const validatedCount = state.tpValidated.filter(Boolean).length;
+      const validatedCount = state.completedTps.size;
       document.getElementById("tpGlobalCounter").textContent = `Progression : ${validatedCount} / ${TP_CASES.length} validés`;
     }
 
     function selectTp(index) {
       state.activeTp = index;
-      if (index !== 3) {
-        isTp4OverpressureActive = false;
-        isAlarmForced = false;
-      }
       renderTpPanel();
-      evaluateTpValidation();
     }
 
     function initCurrentTp() {
@@ -1755,9 +1754,10 @@
       const tp = TP_CASES[idx];
       if (!tp) return;
       const isNowValid = Boolean(tp.check());
-      if (isNowValid && !state.tpValidated[idx]) {
+      if (isNowValid && !state.completedTps.has(idx)) {
+        state.completedTps.add(idx);
         state.tpValidated[idx] = true;
-        logAction(`TP VALIDÉ : ${tp.shortTitle}`, "scenario");
+        logAction(`✔ TP VALIDÉ : ${tp.shortTitle}`, "scenario");
       }
       renderTpPanel();
     }
