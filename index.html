@@ -1002,6 +1002,7 @@
     const COEF_EFFICACITE = 0.25;
     const DEBIT_NOMINAL = 5000;
     let isAlarmForced = false;
+    let isTp4OverpressureActive = false;
 
     function logAction(message, type = "info") {
       const now = new Date();
@@ -1255,6 +1256,7 @@
      */
     function scenario(name) {
       isAlarmForced = false;
+      isTp4OverpressureActive = false;
       autoMode.checked = false;
 
       if (name === "confort") {
@@ -1423,8 +1425,18 @@
         const targetAbsHum = computeAbsoluteHumidity(ext, h);
         absHum = absHum * 0.65 + targetAbsHum * 0.35;
 
-        const calculated_press = 100 + sFan * 2 - eFan * 1.5 + Math.random() * 10;
+        const basePress = 100 + sFan * 2 - eFan * 1.5;
+        // Surpression réseau simulée pour le Cas pratique 4 : démarre à >= 600 Pa
+        // et baisse au fur et à mesure que l'utilisateur réduit le soufflage, augmente l'extraction ou ouvre le registre
+        const tp4OverpressureOffset = isTp4OverpressureActive
+          ? Math.max(0, 325 - (100 - sFan) * 4.5 - Math.max(0, eFan - 10) * 3.5 - Math.max(0, mix - 50) * 1.5)
+          : 0;
+        const calculated_press = basePress + tp4OverpressureOffset + Math.random() * 8;
         press = isAlarmForced ? 750 + Math.random() * 50 : calculated_press;
+
+        if (isTp4OverpressureActive && press < 400) {
+          isTp4OverpressureActive = false;
+        }
 
         document.getElementById("absHum").innerText = absHum.toFixed(1) + " g/kg";
 
@@ -1434,7 +1446,7 @@
         txtTFroide.innerText = tempBattFroide.toFixed(1) + "°C";
 
         const alarms = [];
-        if (press > 600) {
+        if (press >= 600) {
           alarms.push("Surpression anormale (" + Math.round(press) + " Pa)");
           if (!state.lastAlarmPress) {
             logAction(`ALARME : Surpression (${Math.round(press)} Pa)`, "alarm");
@@ -1551,6 +1563,7 @@
         explanation: "En plein été, lorsque l'air extérieur (30 °C) est plus chaud que l'air extrait des locaux (≈ 25-27 °C), ouvrir l'air neuf à 100 % surcharge inutilement la batterie froide. En réduisant l'air neuf au minimum hygiénique (20 à 30 %), on abaisse la température de mélange et la puissance frigorifique appelée.",
         init: () => {
           isAlarmForced = false;
+          isTp4OverpressureActive = false;
           autoMode.checked = false;
           tExt.value = 30;
           hum.value = 50;
@@ -1581,6 +1594,7 @@
         explanation: "En mi-saison, l'air extérieur est suffisamment frais (16 °C) pour évacuer les apports internes du bâtiment sans démarrer le groupe froid. Le Free-Cooling consiste à passer en tout air neuf (100 %) avec les vannes d'eau fermées à 0 %.",
         init: () => {
           isAlarmForced = false;
+          isTp4OverpressureActive = false;
           autoMode.checked = false;
           tExt.value = 16;
           hum.value = 45;
@@ -1611,6 +1625,7 @@
         explanation: "En mode automatique, le régulateur compare la température de soufflage à sa consigne (22 °C) : par 5 °C extérieurs, il réduit l'air neuf pour limiter les déperditions, ouvre progressivement la vanne 3 voies chauffage et maintient la vanne froid verrouillée à 0 %.",
         init: () => {
           isAlarmForced = false;
+          isTp4OverpressureActive = false;
           autoMode.checked = false;
           tExt.value = 5;
           hum.value = 35;
@@ -1632,15 +1647,16 @@
       {
         shortTitle: "Cas 4 : Alarme & Surpression",
         title: "Cas 4 : Diagnostic et acquittement d'une surpression réseau",
-        objective: "Objectif : Comprendre l'équilibre soufflage / extraction et résorber une alarme de surpression (> 600 Pa).",
+        objective: "Objectif : Comprendre l'équilibre soufflage / extraction et résorber une alarme de surpression (≥ 600 Pa).",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » pour déclencher une surpression (> 600 Pa) en mode manuel.",
+          "1. Cliquez sur « Initialiser ce cas » pour déclencher immédiatement une surpression critique (≥ 600 Pa) en mode manuel.",
           "2. Rééquilibrez les débits en réduisant le <strong>Ventilateur soufflage</strong> (≤ 75 %) et en augmentant le <strong>Ventilateur extraction</strong> (≥ 60 %).",
           "3. Vérifiez que la pression redescend sous <strong>400 Pa</strong> et que le bandeau repasse au vert (« Aucune alarme »)."
         ],
         explanation: "Une surpression dans la gaine de soufflage provient souvent d'un ventilateur de soufflage trop rapide par rapport à l'extraction ou d'un registre fermé en aval. Réduire la vitesse de soufflage et assurer une extraction cohérente ramène la pression dans sa plage nominale (< 400 Pa).",
         init: () => {
           isAlarmForced = false;
+          isTp4OverpressureActive = true;
           autoMode.checked = false;
           tExt.value = 20;
           hum.value = 45;
@@ -1649,7 +1665,7 @@
           mx.value = 50;
           rh.value = 10;
           cf.value = 0;
-          press = 680;
+          press = 610;
         },
         check: () => {
           const sfVal = parseFloat(sf.value) || 0;
