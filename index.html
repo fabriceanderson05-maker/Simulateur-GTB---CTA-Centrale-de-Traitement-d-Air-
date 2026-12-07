@@ -1554,13 +1554,13 @@
       {
         shortTitle: "Cas 1 : Été & Air neuf",
         title: "Cas 1 : Arbitrage de l'air neuf en période estivale",
-        objective: "Objectif : Limiter l'apport de chaleur extérieure quand T° Ext (30 °C) > T° Retour, tout en maintenant un soufflage frais.",
+        objective: "Objectif : Limiter l'apport de chaleur extérieure quand T° Ext (30 °C) > T° Retour (23 °C), tout en assurant un soufflage frais (≤ 20 °C).",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 30 °C, mode manuel, volet d'air neuf ouvert à 100 %).",
-          "2. Réduisez le <strong>Volet air neuf / mélange</strong> entre <strong>20 % et 30 %</strong> (minimum hygiénique) pour privilégier l'air repris plus frais.",
-          "3. Ajustez la <strong>Vanne 3 Voies Froid</strong> (≥ 50 %) afin de maintenir la température de soufflage sous <strong>25,5 °C</strong>."
+          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 30 °C, T° Retour = 23 °C, mode manuel, volet d'air neuf à 100 %).",
+          "2. Réduisez le <strong>Volet air neuf / mélange</strong> à <strong>≤ 25 %</strong> (recyclage ≥ 75 %) pour privilégier l'air repris plus frais.",
+          "3. Ouvrez suffisamment la <strong>Vanne 3 Voies Froid</strong> pour abaisser la température de soufflage à <strong>≤ 20,0 °C</strong>."
         ],
-        explanation: "En plein été, lorsque l'air extérieur (30 °C) est plus chaud que l'air extrait des locaux (≈ 25-27 °C), ouvrir l'air neuf à 100 % surcharge inutilement la batterie froide. En réduisant l'air neuf au minimum hygiénique (20 à 30 %), on abaisse la température de mélange et la puissance frigorifique appelée.",
+        explanation: "En plein été, lorsque l'air extérieur (30 °C) est plus chaud que l'air extrait des locaux (23 °C), ouvrir l'air neuf à 100 % surcharge inutilement la batterie froide. En réduisant l'air neuf au minimum hygiénique (≤ 25 %), la température de mélange baisse fortement, ce qui permet d'atteindre facilement un soufflage frais ≤ 20 °C.",
         init: () => {
           isAlarmForced = false;
           isTp4OverpressureActive = false;
@@ -1572,6 +1572,8 @@
           mx.value = 100;
           rh.value = 0;
           cf.value = 40;
+          Tret = 23.0;
+          Tsouf = 25.0;
           press = 200;
         },
         check: () => {
@@ -1579,30 +1581,32 @@
           const mix = parseFloat(mx.value) || 0;
           const cfVal = parseFloat(cf.value) || 0;
           const rhVal = parseFloat(rh.value) || 0;
-          return !autoMode.checked && ext >= 28 && mix >= 20 && mix <= 30 && cfVal >= 50 && rhVal === 0 && Tsouf <= 25.5;
+          return !autoMode.checked && ext >= 28 && mix <= 25 && cfVal >= 35 && rhVal === 0 && Tsouf <= 20.0;
         }
       },
       {
         shortTitle: "Cas 2 : Free-Cooling",
         title: "Cas 2 : Rafraîchissement gratuit en mi-saison (Free-Cooling)",
-        objective: "Objectif : Utiliser l'air extérieur frais (16 °C) à 100 % sans consommer d'énergie sur les batteries chaude ou froide.",
+        objective: "Objectif : Utiliser l'air extérieur frais (15 °C) à 100 % (recyclage 0 %) pour refroidir gratuitement sans solliciter la batterie froide (V3V froid ≤ 15 %).",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 16 °C, T° Retour ≈ 24 °C, mode manuel).",
-          "2. Ouvrez le <strong>Volet air neuf / mélange</strong> entre <strong>90 % et 100 %</strong> pour faire entrer un maximum d'air frais gratuit.",
-          "3. Fermez complètement la <strong>Vanne 3 Voies Froid</strong> (0 %) et la <strong>Vanne 3 Voies Chauffage</strong> (0 %)."
+          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 15 °C, T° Retour = 23 °C, mode manuel).",
+          "2. Ouvrez le <strong>Volet air neuf / mélange</strong> à <strong>100 %</strong> (recyclage = 0 %) pour profiter pleinement de l'air frais extérieur.",
+          "3. Réduisez la <strong>Vanne 3 Voies Froid</strong> à <strong>≤ 15 %</strong> et laissez la <strong>Vanne 3 Voies Chauffage</strong> à <strong>0 %</strong>."
         ],
-        explanation: "En mi-saison, l'air extérieur est suffisamment frais (16 °C) pour évacuer les apports internes du bâtiment sans démarrer le groupe froid. Le Free-Cooling consiste à passer en tout air neuf (100 %) avec les vannes d'eau fermées à 0 %.",
+        explanation: "En mi-saison, l'air extérieur (15 °C) est suffisamment frais pour rafraîchir le bâtiment sans énergie frigorifique. Le Free-Cooling consiste à ouvrir le volet d'air neuf à 100 % (0 % de recyclage) tout en ramenant la vanne froid à ≤ 15 % (idéalement 0 %).",
         init: () => {
           isAlarmForced = false;
           isTp4OverpressureActive = false;
           autoMode.checked = false;
-          tExt.value = 16;
+          tExt.value = 15;
           hum.value = 45;
           sf.value = 70;
           ef.value = 63;
           mx.value = 25;
-          rh.value = 15;
-          cf.value = 35;
+          rh.value = 10;
+          cf.value = 45;
+          Tret = 23.0;
+          Tsouf = 21.5;
           press = 200;
         },
         check: () => {
@@ -1610,38 +1614,40 @@
           const mix = parseFloat(mx.value) || 0;
           const cfVal = parseFloat(cf.value) || 0;
           const rhVal = parseFloat(rh.value) || 0;
-          return !autoMode.checked && ext >= 14 && ext <= 18 && mix >= 90 && cfVal === 0 && rhVal === 0;
+          return !autoMode.checked && ext >= 13 && ext <= 17 && mix === 100 && cfVal <= 15 && rhVal === 0;
         }
       },
       {
         shortTitle: "Cas 3 : Hiver Auto vs Manuel",
-        title: "Cas 3 : Régulation automatique par grand froid (Hiver)",
-        objective: "Objectif : Observer l'action autonome de la régulation GTB face à une température extérieure hivernale de 5 °C.",
+        title: "Cas 3 : Reprise en main manuelle par grand froid (Hiver)",
+        objective: "Objectif : Basculer en mode Manuel à T° Ext = 2 °C et stabiliser le soufflage autour de 21 °C – 22 °C via la batterie chaude tout en gardant ≥ 20 % d'air neuf.",
         instructions: [
-          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 5 °C, mode manuel avec chauffage coupé à 0 %).",
-          "2. Cochez <strong>Mode automatique</strong> dans le panneau de gauche.",
-          "3. Laissez la régulation fermer l'air neuf (≤ 40 %), ouvrir la <strong>Vanne 3 Voies Chauffage</strong> et ramener le soufflage au-dessus de <strong>19,5 °C</strong>."
+          "1. Cliquez sur « Initialiser ce cas » (T° Ext = 2 °C, régulation initialement en mode Automatique).",
+          "2. Décochez <strong>Mode automatique</strong> pour reprendre la main en <strong>mode Manuel</strong>.",
+          "3. Maintenez le <strong>Volet air neuf / mélange</strong> à <strong>≥ 20 %</strong> et ajustez la <strong>Vanne 3 Voies Chauffage</strong> pour stabiliser le soufflage entre <strong>21,0 °C et 22,5 °C</strong>."
         ],
-        explanation: "En mode automatique, le régulateur compare la température de soufflage à sa consigne (22 °C) : par 5 °C extérieurs, il réduit l'air neuf pour limiter les déperditions, ouvre progressivement la vanne 3 voies chauffage et maintient la vanne froid verrouillée à 0 %.",
+        explanation: "En pilotage manuel hivernal (T° Ext = 2 °C), l'opérateur doit conserver un débit minimal d'air neuf hygiénique (≥ 20 %) tout en dosant la vanne 3 voies chauffage pour compenser le froid extérieur et maintenir la température de soufflage dans la zone de confort (21 °C à 22 °C).",
         init: () => {
           isAlarmForced = false;
           isTp4OverpressureActive = false;
-          autoMode.checked = false;
-          tExt.value = 5;
+          autoMode.checked = true;
+          tExt.value = 2;
           hum.value = 35;
           sf.value = 60;
           ef.value = 54;
-          mx.value = 80;
-          rh.value = 0;
+          mx.value = 15;
+          rh.value = 25;
           cf.value = 0;
-          Tsouf = 14.0;
+          Tret = 21.0;
+          Tsouf = 17.5;
           press = 200;
         },
         check: () => {
           const ext = parseFloat(tExt.value) || 0;
           const mix = parseFloat(mx.value) || 0;
           const rhVal = parseFloat(rh.value) || 0;
-          return autoMode.checked && ext <= 8 && mix <= 40 && rhVal >= 15 && Tsouf >= 19.5;
+          const cfVal = parseFloat(cf.value) || 0;
+          return !autoMode.checked && ext <= 5 && mix >= 20 && rhVal >= 20 && cfVal === 0 && Tsouf >= 20.8 && Tsouf <= 22.5;
         }
       },
       {
@@ -1717,7 +1723,12 @@
 
     function selectTp(index) {
       state.activeTp = index;
+      if (index !== 3) {
+        isTp4OverpressureActive = false;
+        isAlarmForced = false;
+      }
       renderTpPanel();
+      evaluateTpValidation();
     }
 
     function initCurrentTp() {
